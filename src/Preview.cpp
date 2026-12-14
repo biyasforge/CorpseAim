@@ -29,7 +29,6 @@ namespace Preview {
 
         void Tick(RE::PlayerCharacter* a_player, float a_delta) {
             const auto& s = Config::Get();
-            if (!s.preview || !g_shader) return;
             g_sinceCheck += a_delta;
             g_sinceGlow += a_delta;
             if (g_sinceCheck < s.previewInterval) return;
@@ -39,8 +38,11 @@ namespace Preview {
                 g_lastTarget = {};
                 return;
             }
-            auto choice = World::ChooseCorpse(a_player, item);
-            if (!choice) return;
+            // The choice is made here, on the main thread, and handed to the projectile when you release.
+            std::string report;
+            auto choice = World::ChooseCorpse(a_player, item, &report);
+            Redirect::RememberChoice(item, choice, std::move(report));
+            if (!s.preview || !g_shader || !choice) return;
             auto body = choice->target.get();
             if (!body) return;
             // One glow per body, renewed before it fades: no stacking.
@@ -55,7 +57,7 @@ namespace Preview {
         struct PlayerUpdate {
             static void Thunk(RE::PlayerCharacter* a_this, float a_delta) {
                 _original(a_this, a_delta);
-                Redirect::SetMainThread(std::this_thread::get_id());
+                Redirect::OnMainThreadFrame(a_this);
                 Tick(a_this, a_delta);
             }
             static inline REL::Relocation<decltype(Thunk)> _original;
@@ -70,7 +72,7 @@ namespace Preview {
         }
         if (!g_shader) logger::warn("Preview shader {} not found: no glow (aiming still works)", s.previewShader);
         if (REL::Module::IsVR()) {
-            logger::info("VR: preview not installed yet (player update slot not verified for VR)");
+            logger::warn("VR: player update slot not verified for VR, so nothing can be aimed there yet");
             return;
         }
         REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_PlayerCharacter[0] };

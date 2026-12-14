@@ -15,7 +15,9 @@ namespace World {
 
     // Picks the body the item should raise, following CorpseAim.ini. Nothing when no body qualifies, when the mod is
     // off, or when combat-only is set and the player is not fighting.
-    std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item);
+    // Main thread only (it walks the loaded references). a_report, when given, gets one line saying how many bodies were
+    // looked at, why each was left out, and which one was picked.
+    std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item, std::string* a_report = nullptr);
 
     // Middle of the body: where the spell is aimed.
     ca::Vec3 AimPointOf(RE::Actor* a_actor);

@@ -6,6 +6,8 @@
 #include <spdlog/sinks/basic_file_sink.h>
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <atomic>
 #include <cmath>
 #include <cstdint>

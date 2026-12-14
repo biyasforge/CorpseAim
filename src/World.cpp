@@ -50,6 +50,27 @@ namespace World {
             return false;
         }
 
+        // Clear view from the player's eyes to the body: a ray on the line-of-sight layer (walls, terrain, statics).
+        // The game's own HasLineOfSight is built for detecting living actors and is not reliable on corpses. A hit in
+        // the last 15% of the way counts as clear: that is the body itself, its armour or the floor it lies on.
+        bool ClearView(RE::PlayerCharacter* a_player, const ca::Vec3& a_to) {
+            auto* cell = a_player->GetParentCell();
+            auto* world = cell ? cell->GetbhkWorld() : nullptr;
+            if (!world) return true;   // no physics world to ask: do not block the spell over it
+            const auto p = a_player->GetPosition();
+            const float eyeZ = p.z + std::max(a_player->GetHeight(), 60.0f) * 0.9f;
+            const float scale = RE::bhkWorld::GetWorldScale();
+            RE::bhkPickData pick{};
+            pick.rayInput.from = RE::hkVector4(p.x * scale, p.y * scale, eyeZ * scale, 0.0f);
+            pick.rayInput.to = RE::hkVector4(a_to.x * scale, a_to.y * scale, a_to.z * scale, 0.0f);
+            pick.rayInput.filterInfo.SetCollisionLayer(RE::COL_LAYER::kLOS);
+            {
+                RE::BSReadLockGuard guard(world->worldLock);
+                world->PickObject(pick);
+            }
+            return !pick.rayOutput.HasHit() || pick.rayOutput.hitFraction > 0.85f;
+        }
+
         // Fills in everything the core needs to judge one body. Line of sight is a ray cast, so it is only done when
         // the rules ask for it.
         ca::Candidate Measure(RE::PlayerCharacter* a_player, RE::Actor* a_body, RE::MagicItem* a_item, RE::Effect* a_effect,
@@ -68,17 +89,19 @@ namespace World {
                 if (auto* mt = a_body->AsMagicTarget()) c.resistance = mt->CheckResistance(a_item, a_effect, a_item);
             }
             if (a_s.rules.requireLineOfSight && !c.excluded && !c.alreadyRaised && c.conditionsOk) {
-                bool unused = false;
-                c.lineOfSight = a_player->HasLineOfSight(a_body, unused);
+                c.lineOfSight = ClearView(a_player, c.center);
             }
             return c;
         }
     }
 
-    std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item) {
+    std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item, std::string* a_report) {
         const auto& s = Config::Get();
         if (!s.enabled || !a_player || !a_item) return std::nullopt;
-        if (s.onlyInCombat && !a_player->IsInCombat()) return std::nullopt;
+        if (s.onlyInCombat && !a_player->IsInCombat()) {
+            if (a_report) *a_report = "not in combat (bOnlyInCombat is on): left alone";
+            return std::nullopt;
+        }
 
         auto* effect = Spells::ReanimateEffect(a_item);
         ca::Rules rules = s.rules;
@@ -91,7 +114,12 @@ namespace World {
                 if (auto* body = ref->As<RE::Actor>(); body && body != a_player && body->IsDead()) {
                     auto c = Measure(a_player, body, a_item, effect, s);
                     c.lineOfSight = true;   // it is under the crosshair
-                    if (ca::IsEligible(c, rules)) return Choice{ body->GetHandle(), c.center, true };
+                    if (ca::IsEligible(c, rules)) {
+                        if (a_report)
+                            *a_report = std::format("crosshair already on {} (level {}): your aim is kept", body->GetDisplayFullName(),
+                                body->GetLevel());
+                        return Choice{ body->GetHandle(), c.center, true };
+                    }
                 }
             }
         }
@@ -109,9 +137,22 @@ namespace World {
             });
         }
         const auto pick = ca::Pick(cands, aim, rules);
-        if (Config::Verbose())
-            logger::debug("{} bodies near, limit level {}, pick {}", cands.size(), rules.levelLimit,
-                pick ? bodies[*pick]->GetDisplayFullName() : "none");
+        if (a_report) {
+            std::array<int, static_cast<std::size_t>(ca::Reject::Count)> why{};
+            for (const auto& c : cands) ++why[static_cast<std::size_t>(ca::WhyIneligible(c, rules))];
+            std::string out = std::format("{} dead bodies within {:.0f} units (spell raises up to level {})", cands.size(),
+                rules.maxRange, rules.levelLimit);
+            for (std::size_t i = 1; i < why.size(); ++i)
+                if (why[i]) out += std::format(", {} {}", why[i], ca::ToString(static_cast<ca::Reject>(i)));
+            if (pick) {
+                auto* b = bodies[*pick];
+                out += std::format(" -> aiming at {} (level {}, {:.0f} units away)", b->GetDisplayFullName(), b->GetLevel(),
+                    cands[*pick].distance);
+            } else {
+                out += " -> no body qualifies, the spell flies where you aimed it";
+            }
+            *a_report = std::move(out);
+        }
         if (!pick) return std::nullopt;
         return Choice{ bodies[*pick]->GetHandle(), cands[*pick].center, false };
     }

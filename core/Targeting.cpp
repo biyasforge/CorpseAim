@@ -91,14 +91,32 @@ namespace ca {
         return std::acos(c) * 180.0f / std::numbers::pi_v<float>;
     }
 
-    bool IsEligible(const Candidate& a_c, const Rules& a_r) {
-        if (a_c.excluded || a_c.alreadyRaised || !a_c.conditionsOk) return false;
-        if (a_c.resistance <= 0.0f) return false;
-        if (a_c.distance > a_r.maxRange) return false;
-        if (a_r.levelLimit > 0 && a_c.level > a_r.levelLimit) return false;
-        if (a_r.requireLineOfSight && !a_c.lineOfSight) return false;
-        return true;
+    Reject WhyIneligible(const Candidate& a_c, const Rules& a_r) {
+        if (a_c.excluded) return Reject::Excluded;
+        if (a_c.alreadyRaised) return Reject::AlreadyRaised;
+        if (!a_c.conditionsOk) return Reject::Conditions;
+        if (a_c.resistance <= 0.0f) return Reject::Immune;
+        if (a_c.distance > a_r.maxRange) return Reject::TooFar;
+        if (a_r.levelLimit > 0 && a_c.level > a_r.levelLimit) return Reject::LevelTooHigh;
+        if (a_r.requireLineOfSight && !a_c.lineOfSight) return Reject::NoLineOfSight;
+        return Reject::None;
     }
+
+    const char* ToString(Reject a_reason) {
+        switch (a_reason) {
+        case Reject::None: return "ok";
+        case Reject::Excluded: return "excluded in the INI";
+        case Reject::AlreadyRaised: return "already raised";
+        case Reject::Conditions: return "spell conditions fail";
+        case Reject::Immune: return "immune";
+        case Reject::TooFar: return "too far";
+        case Reject::LevelTooHigh: return "level too high";
+        case Reject::NoLineOfSight: return "no line of sight";
+        default: return "?";
+        }
+    }
+
+    bool IsEligible(const Candidate& a_c, const Rules& a_r) { return WhyIneligible(a_c, a_r) == Reject::None; }
 
     std::optional<std::size_t> Pick(const std::vector<Candidate>& a_cands, const Aim& a_aim, const Rules& a_r) {
         if (a_r.mode != Mode::Crosshair) return Best(a_cands, a_r, a_r.mode, a_aim, false);

@@ -2,18 +2,34 @@
 #include "Compat.h"
 #include "Config.h"
 #include "Spells.h"
-#include "World.h"
 
 namespace Redirect {
     namespace {
+        using Clock = std::chrono::steady_clock;
+        constexpr auto kChoiceFresh = std::chrono::milliseconds(600);   // a charged choice is used this long after
+
         struct Flight {
-            RE::ActorHandle target;      // empty: looked at, left alone
+            RE::MagicItem* spell = nullptr;
+            RE::ActorHandle target;      // empty: no body, or your own aim was kept
+            bool decided = false;        // false: waiting for the main thread
+            bool snap = false;           // turn fully toward the target on the next update
             float lastLivingTime = 0.0f; // a smaller value later means the game reused this projectile's memory
             float age = 0.0f;
         };
+
+        struct Remembered {
+            RE::MagicItem* item = nullptr;
+            RE::ActorHandle target;
+            bool manual = false;
+            std::string report;
+            Clock::time_point at{};
+        };
+
+        std::mutex g_lock;   // everything below: projectiles update on several threads at once
         std::unordered_map<RE::Projectile*, Flight> g_flights;
+        Remembered g_remembered;
+        std::atomic<bool> g_waiting{ false };
         std::atomic<std::thread::id> g_mainThread{};
-        bool g_warnedThread = false;
 
         void FaceAlong(RE::Projectile* a_proj, const ca::Vec3& a_dir) {
             const auto d = ca::Normalized(a_dir);
@@ -35,8 +51,16 @@ namespace Redirect {
             std::erase_if(g_flights, [](const auto& kv) { return kv.second.age > 30.0f; });
         }
 
+        void Apply(Flight& a_f, const RE::ActorHandle& a_target, bool a_manual) {
+            a_f.decided = true;
+            if (a_manual || !a_target) return;
+            a_f.target = a_target;
+            a_f.snap = true;
+        }
+
         void OnUpdate(RE::Projectile* a_proj, float a_delta) {
             auto& rt = a_proj->GetProjectileRuntimeData();
+            std::lock_guard l(g_lock);
             auto it = g_flights.find(a_proj);
             if (it != g_flights.end() && rt.livingTime < it->second.lastLivingTime) {
                 g_flights.erase(it);   // same address, new projectile
@@ -45,33 +69,32 @@ namespace Redirect {
             if (it == g_flights.end()) {
                 auto* player = RE::PlayerCharacter::GetSingleton();
                 if (!player || rt.shooter.get().get() != player || !Spells::IsRaiseSpell(rt.spell)) return;
-                if (const auto main = g_mainThread.load(); main != std::thread::id{} && main != std::this_thread::get_id() &&
-                                                           !g_warnedThread) {
-                    g_warnedThread = true;
-                    logger::warn("Projectile update ran off the main thread: world scan may be unsafe here (please report)");
-                }
                 Prune();
                 Flight f;
-                if (auto choice = World::ChooseCorpse(player, rt.spell); choice && !choice->manual) {
-                    if (auto body = choice->target.get()) {
-                        f.target = choice->target;
-                        rt.desiredTarget = body->GetHandle();
-                        Steer(a_proj, body.get(), 1.0f);
-                        if (Config::Verbose())
-                            logger::debug("\"{}\" -> {} (level {})", rt.spell->GetName(), body->GetDisplayFullName(),
-                                body->GetLevel());
-                    }
+                f.spell = rt.spell;
+                const bool charged = g_remembered.item == rt.spell && Clock::now() - g_remembered.at < kChoiceFresh;
+                if (charged) {
+                    Apply(f, g_remembered.target, g_remembered.manual);
+                    logger::info("Cast \"{}\": {}", rt.spell->GetName(), g_remembered.report);
+                } else {
+                    g_waiting = true;   // instant cast (hotkey, auto-cast): decided on the next main-thread frame
                 }
                 it = g_flights.emplace(a_proj, f).first;
             }
             auto& f = it->second;
             f.age += a_delta;
             f.lastLivingTime = rt.livingTime;
+            if (!f.target) return;
             const auto& s = Config::Get();
-            if (!s.steer || f.age > s.steerSeconds || !f.target) return;
             auto body = f.target.get();
             if (!body || !body->IsDead()) return;
-            Steer(a_proj, body.get(), s.steerStrength);
+            if (f.snap) {
+                f.snap = false;
+                rt.desiredTarget = body->GetHandle();
+                Steer(a_proj, body.get(), 1.0f);
+            } else if (s.steer && f.age <= s.steerSeconds) {
+                Steer(a_proj, body.get(), s.steerStrength);
+            }
         }
 
         struct MissileUpdate {
@@ -92,5 +115,32 @@ namespace Redirect {
         logger::info("Hooked MissileProjectile::UpdateImpl (vtable slot {:#x})", slot);
     }
 
-    void SetMainThread(std::thread::id a_id) { g_mainThread.store(a_id); }
+    void OnMainThreadFrame(RE::PlayerCharacter* a_player) {
+        g_mainThread = std::this_thread::get_id();
+        if (!g_waiting.exchange(false) || !a_player) return;
+        // Take the waiting projectiles' spells out, choose without holding the lock (it walks the world), put back.
+        std::vector<std::pair<RE::Projectile*, RE::MagicItem*>> waiting;
+        {
+            std::lock_guard l(g_lock);
+            for (auto& [proj, f] : g_flights)
+                if (!f.decided) waiting.emplace_back(proj, f.spell);
+        }
+        for (auto& [proj, spell] : waiting) {
+            std::string report;
+            const auto choice = World::ChooseCorpse(a_player, spell, &report);
+            logger::info("Cast \"{}\" (instant): {}", spell->GetName(), report.empty() ? "mod off" : report);
+            std::lock_guard l(g_lock);
+            if (auto it = g_flights.find(proj); it != g_flights.end() && !it->second.decided)
+                Apply(it->second, choice ? choice->target : RE::ActorHandle{}, choice && choice->manual);
+        }
+    }
+
+    void RememberChoice(RE::MagicItem* a_item, const std::optional<World::Choice>& a_choice, std::string a_report) {
+        std::lock_guard l(g_lock);
+        g_remembered.item = a_item;
+        g_remembered.target = a_choice ? a_choice->target : RE::ActorHandle{};
+        g_remembered.manual = a_choice && a_choice->manual;
+        g_remembered.report = a_report.empty() ? "mod off" : std::move(a_report);
+        g_remembered.at = Clock::now();
+    }
 }

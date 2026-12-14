@@ -57,6 +57,11 @@ namespace ca {
     };
 
     float AngleDegrees(const Aim& a_aim, const Vec3& a_point);
+
+    // Why a body cannot be raised (first failing rule), or None when it can.
+    enum class Reject { None, Excluded, AlreadyRaised, Conditions, Immune, TooFar, LevelTooHigh, NoLineOfSight, Count };
+    Reject WhyIneligible(const Candidate& a_c, const Rules& a_r);
+    const char* ToString(Reject a_reason);
     bool IsEligible(const Candidate& a_c, const Rules& a_r);
     // Index of the corpse to raise, or nothing when no corpse qualifies.
     std::optional<std::size_t> Pick(const std::vector<Candidate>& a_cands, const Aim& a_aim, const Rules& a_r);

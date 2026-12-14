@@ -105,3 +105,20 @@ TEST_CASE("mode names") {
     CHECK(ParseFallback("none") == Fallback::None);
     CHECK_FALSE(ParseMode("closest"));
 }
+
+TEST_CASE("the first failing rule is reported") {
+    Rules r;
+    r.levelLimit = 10;
+    Candidate c = Body(0, 100, 20);
+    CHECK(WhyIneligible(c, r) == Reject::LevelTooHigh);
+    c.lineOfSight = false;
+    CHECK(WhyIneligible(c, r) == Reject::LevelTooHigh);   // level is checked before sight
+    c.level = 5;
+    CHECK(WhyIneligible(c, r) == Reject::NoLineOfSight);
+    c.alreadyRaised = true;
+    CHECK(WhyIneligible(c, r) == Reject::AlreadyRaised);
+    CHECK(std::string(ToString(Reject::TooFar)) == "too far");
+    c = Body(0, 100, 5);
+    CHECK(WhyIneligible(c, r) == Reject::None);
+    CHECK(IsEligible(c, r));
+}
