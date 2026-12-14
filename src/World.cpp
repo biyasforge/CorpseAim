@@ -1,0 +1,118 @@
+#include "World.h"
+#include "Config.h"
+#include "Spells.h"
+
+namespace World {
+    ca::Vec3 ToVec(const RE::NiPoint3& a_p) { return { a_p.x, a_p.y, a_p.z }; }
+    RE::NiPoint3 ToNi(const ca::Vec3& a_v) { return { a_v.x, a_v.y, a_v.z }; }
+
+    ca::Aim PlayerAim(RE::PlayerCharacter* a_player) {
+        if (auto* cam = RE::PlayerCamera::GetSingleton(); cam && cam->cameraRoot) {
+            const auto& w = cam->cameraRoot->world;
+            // Column 1 of the camera's world rotation is where it looks.
+            return { ToVec(w.translate), { w.rotate.entry[0][1], w.rotate.entry[1][1], w.rotate.entry[2][1] } };
+        }
+        const auto pos = a_player->GetPosition();
+        const float yaw = a_player->GetAngleZ(), pitch = a_player->GetAngleX();
+        return { { pos.x, pos.y, pos.z + 120.0f },
+                 { std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), -std::sin(pitch) } };
+    }
+
+    ca::Vec3 AimPointOf(RE::Actor* a_actor) {
+        if (auto* root = a_actor->Get3D(); root && root->worldBound.radius > 0.0f) return ToVec(root->worldBound.center);
+        auto p = a_actor->GetPosition();
+        return { p.x, p.y, p.z + 40.0f };
+    }
+
+    namespace {
+        int SizeClass(RE::Actor* a_actor) {
+            if (a_actor->HasKeywordString("ActorTypeNPC")) return 2;
+            auto* race = a_actor->GetRace();
+            if (!race) return 0;
+            const auto size = race->data.raceSize.get();
+            if (size == RE::RACE_SIZE::kLarge || size == RE::RACE_SIZE::kExtraLarge) return 3;
+            if (size == RE::RACE_SIZE::kMedium) return 1;
+            return 0;
+        }
+
+        bool Excluded(RE::Actor* a_actor, const ca::Settings& a_s) {
+            for (const auto& kw : a_s.excludedKeywords)
+                if (a_actor->HasKeywordString(kw)) return true;
+            if (!a_s.excludedPlugins.empty()) {
+                auto* base = a_actor->GetActorBase();
+                auto* file = base ? base->GetFile(0) : nullptr;
+                if (file) {
+                    const std::string_view name = file->GetFilename();
+                    for (const auto& p : a_s.excludedPlugins)
+                        if (_stricmp(std::string(name).c_str(), p.c_str()) == 0) return true;
+                }
+            }
+            return false;
+        }
+
+        // Fills in everything the core needs to judge one body. Line of sight is a ray cast, so it is only done when
+        // the rules ask for it.
+        ca::Candidate Measure(RE::PlayerCharacter* a_player, RE::Actor* a_body, RE::MagicItem* a_item, RE::Effect* a_effect,
+                              const ca::Settings& a_s) {
+            ca::Candidate c;
+            c.center = AimPointOf(a_body);
+            c.distance = a_player->GetPosition().GetDistance(a_body->GetPosition());
+            c.level = a_body->GetLevel();
+            c.sizeClass = SizeClass(a_body);
+            c.alreadyRaised = a_body->IsCommandedActor();
+            c.excluded = Excluded(a_body, a_s);
+            if (a_effect) {
+                // The game judges the effect's conditions with the body as subject and the caster as target.
+                c.conditionsOk = a_effect->conditions.IsTrue(a_body, a_player) &&
+                                 (!a_effect->baseEffect || a_effect->baseEffect->conditions.IsTrue(a_body, a_player));
+                if (auto* mt = a_body->AsMagicTarget()) c.resistance = mt->CheckResistance(a_item, a_effect, a_item);
+            }
+            if (a_s.rules.requireLineOfSight && !c.excluded && !c.alreadyRaised && c.conditionsOk) {
+                bool unused = false;
+                c.lineOfSight = a_player->HasLineOfSight(a_body, unused);
+            }
+            return c;
+        }
+    }
+
+    std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item) {
+        const auto& s = Config::Get();
+        if (!s.enabled || !a_player || !a_item) return std::nullopt;
+        if (s.onlyInCombat && !a_player->IsInCombat()) return std::nullopt;
+
+        auto* effect = Spells::ReanimateEffect(a_item);
+        ca::Rules rules = s.rules;
+        rules.levelLimit = Spells::LevelLimit(a_item);
+        const auto aim = PlayerAim(a_player);
+
+        // Crosshair already on a body this spell can raise: the player aimed, keep it.
+        if (s.respectManualAim) {
+            if (auto ref = RE::CrosshairPickData::GetSingleton()->GetActiveTarget().get()) {
+                if (auto* body = ref->As<RE::Actor>(); body && body != a_player && body->IsDead()) {
+                    auto c = Measure(a_player, body, a_item, effect, s);
+                    c.lineOfSight = true;   // it is under the crosshair
+                    if (ca::IsEligible(c, rules)) return Choice{ body->GetHandle(), c.center, true };
+                }
+            }
+        }
+
+        std::vector<ca::Candidate> cands;
+        std::vector<RE::Actor*> bodies;
+        if (auto* tes = RE::TES::GetSingleton()) {
+            tes->ForEachReferenceInRange(a_player, rules.maxRange, [&](RE::TESObjectREFR* a_ref) {
+                auto* body = a_ref ? a_ref->As<RE::Actor>() : nullptr;
+                if (body && body != a_player && body->IsDead() && body->Is3DLoaded() && !body->IsDisabled()) {
+                    cands.push_back(Measure(a_player, body, a_item, effect, s));
+                    bodies.push_back(body);
+                }
+                return RE::BSContainer::ForEachResult::kContinue;
+            });
+        }
+        const auto pick = ca::Pick(cands, aim, rules);
+        if (Config::Verbose())
+            logger::debug("{} bodies near, limit level {}, pick {}", cands.size(), rules.levelLimit,
+                pick ? bodies[*pick]->GetDisplayFullName() : "none");
+        if (!pick) return std::nullopt;
+        return Choice{ bodies[*pick]->GetHandle(), cands[*pick].center, false };
+    }
+}

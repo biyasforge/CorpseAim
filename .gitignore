@@ -1,0 +1,6 @@
+build/
+out/
+extern/
+vcpkg
+dist/
+build-log.txt
