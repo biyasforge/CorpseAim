@@ -82,4 +82,15 @@ namespace Spells {
         if (base <= 0) return 0;
         return std::max(1, base + Config::Get().levelBonus);
     }
+
+    int LevelLimitFor(RE::MagicItem* a_item, RE::Actor* a_caster, RE::Actor* a_body) {
+        auto* eff = ReanimateEffect(a_item);
+        if (!eff) return 0;
+        float magnitude = eff->GetMagnitude();
+        if (magnitude <= 0.0f) return 0;
+        if (a_caster)
+            RE::BGSEntryPoint::HandleEntryPoint(RE::BGSEntryPoint::ENTRY_POINT::kModSpellMagnitude, a_caster, a_item, a_body,
+                                                &magnitude);
+        return std::max(1, static_cast<int>(std::lround(magnitude)) + Config::Get().levelBonus);
+    }
 }

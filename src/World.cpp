@@ -82,6 +82,7 @@ namespace World {
             c.sizeClass = SizeClass(a_body);
             c.alreadyRaised = a_body->IsCommandedActor();
             c.excluded = Excluded(a_body, a_s);
+            c.levelLimit = Spells::LevelLimitFor(a_item, a_player, a_body);
             if (a_effect) {
                 // The game judges the effect's conditions with the body as subject and the caster as target.
                 c.conditionsOk = a_effect->conditions.IsTrue(a_body, a_player) &&
@@ -141,8 +142,10 @@ namespace World {
         if (a_report) {
             std::array<int, static_cast<std::size_t>(ca::Reject::Count)> why{};
             for (const auto& c : cands) ++why[static_cast<std::size_t>(ca::WhyIneligible(c, rules))];
-            std::string out = std::format("{} dead bodies within {:.0f} units (spell raises up to level {})", cands.size(),
-                rules.maxRange, rules.levelLimit);
+            int withPerks = rules.levelLimit;
+            for (const auto& c : cands) withPerks = std::max(withPerks, c.levelLimit);
+            std::string out = std::format("{} dead bodies within {:.0f} units (spell raises up to level {}, {} with your perks)",
+                cands.size(), rules.maxRange, rules.levelLimit, withPerks);
             for (std::size_t i = 1; i < why.size(); ++i)
                 if (why[i]) out += std::format(", {} {}", why[i], ca::ToString(static_cast<ca::Reject>(i)));
             if (pick) {
@@ -172,7 +175,9 @@ namespace World {
             }
             std::string n = std::format("{}: no body here it can raise", a_item->GetName());
             std::vector<std::string> parts;
-            if (tooStrong) parts.push_back(std::format("{} too strong (max level {})", tooStrong, rules.levelLimit));
+            int cap = rules.levelLimit;
+            for (const auto& c : cands) cap = std::max(cap, c.levelLimit);
+            if (tooStrong) parts.push_back(std::format("{} too strong (max level {})", tooStrong, cap));
             if (cannot) parts.push_back(std::format("{} can't be reanimated", cannot));
             if (unseen) parts.push_back(std::format("{} out of sight", unseen));
             for (std::size_t i = 0; i < parts.size(); ++i) n += (i ? ", " : " (") + parts[i];

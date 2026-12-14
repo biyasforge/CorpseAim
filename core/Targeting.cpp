@@ -97,7 +97,8 @@ namespace ca {
         if (!a_c.conditionsOk) return Reject::Conditions;
         if (a_c.resistance <= 0.0f) return Reject::Immune;
         if (a_c.distance > a_r.maxRange) return Reject::TooFar;
-        if (a_r.levelLimit > 0 && a_c.level > a_r.levelLimit) return Reject::LevelTooHigh;
+        const int limit = a_c.levelLimit > 0 ? a_c.levelLimit : a_r.levelLimit;
+        if (limit > 0 && a_c.level > limit) return Reject::LevelTooHigh;
         if (a_r.requireLineOfSight && !a_c.lineOfSight) return Reject::NoLineOfSight;
         return Reject::None;
     }

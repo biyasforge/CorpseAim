@@ -38,6 +38,7 @@ namespace ca {
         bool conditionsOk = true;     // the spell's and effect's own conditions pass on this body
         bool alreadyRaised = false;   // a thrall or zombie right now
         bool excluded = false;        // matched a user exclusion (keyword, race, plugin)
+        int levelLimit = 0;           // this body's cap with your perks applied; 0 = use Rules::levelLimit
     };
 
     struct Rules {

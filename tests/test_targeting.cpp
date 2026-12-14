@@ -122,3 +122,12 @@ TEST_CASE("the first failing rule is reported") {
     CHECK(WhyIneligible(c, r) == Reject::None);
     CHECK(IsEligible(c, r));
 }
+
+TEST_CASE("a body's own perk-adjusted cap wins over the spell's base cap") {
+    Rules r;
+    r.levelLimit = 5;           // base magnitude
+    Candidate c = Body(0, 100, 9);
+    CHECK(WhyIneligible(c, r) == Reject::LevelTooHigh);
+    c.levelLimit = 10;          // perks double it
+    CHECK(IsEligible(c, r));
+}
