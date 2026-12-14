@@ -1,3 +1,5 @@
+Live page: https://www.nexusmods.com/skyrimspecialedition/mods/203265 (published 2026-12-14)
+
 # Nexus page fields
 
 - Name: Necromancy Aim Fix - Reanimate Spells Auto-Target Corpses
