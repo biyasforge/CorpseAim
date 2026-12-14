@@ -111,6 +111,7 @@ namespace ca {
             else if (k == "targeting.fmaxrange") setF(s.rules.maxRange, 100.0f, 10000.0f);
             else if (k == "targeting.fconedegrees") setF(s.rules.coneDegrees, 1.0f, 90.0f);
             else if (k == "targeting.brequirelineofsight") setB(s.rules.requireLineOfSight);
+            else if (k == "targeting.bstrictlevel") setB(s.rules.strictLevel);
             else if (k == "targeting.fdistanceweight") setF(s.rules.distanceWeight, 0.0f, 5.0f);
             else if (k == "targeting.ilevelbonus") setI(s.levelBonus, -100, 100);
             else if (k == "projectile.bsteer") setB(s.steer);
@@ -162,6 +163,10 @@ namespace ca {
         o += "; Half-angle of the crosshair cone, in degrees\n";
         o += std::format("fConeDegrees = {:.1f}\n", s.rules.coneDegrees);
         o += std::format("bRequireLineOfSight = {}\n", b(s.rules.requireLineOfSight));
+        o += "; The level a spell can raise is estimated from its strength and your perks, but buffs, potions, dual casting\n";
+        o += "; and other mods can raise it further. false: bodies under the estimate go first, and when none is in reach\n";
+        o += "; the best body is still aimed at and the game decides. true: never aim at a body over the estimate.\n";
+        o += std::format("bStrictLevel = {}\n", b(s.rules.strictLevel));
         o += "; Crosshair mode: how much nearer bodies are preferred (0 = angle only)\n";
         o += std::format("fDistanceWeight = {:.2f}\n", s.rules.distanceWeight);
         o += "; Added to each spell's highest raisable level (for perks or mods that raise it). The game still decides.\n";

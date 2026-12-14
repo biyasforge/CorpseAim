@@ -131,3 +131,27 @@ TEST_CASE("a body's own perk-adjusted cap wins over the spell's base cap") {
     c.levelLimit = 10;          // perks double it
     CHECK(IsEligible(c, r));
 }
+
+TEST_CASE("the level cap is a preference unless strict") {
+    Rules r;
+    r.levelLimit = 10;
+    std::vector<Candidate> c{ Body(0, 300, 15), Body(0, 600, 8) };
+    CHECK(*Pick(c, kAim, r) == 1);              // under the cap wins even though it is further
+    std::vector<Candidate> over{ Body(0, 300, 15), Body(0, 600, 30) };
+    CHECK(*Pick(over, kAim, r) == 0);           // none under the cap: the best one anyway, the game decides
+    r.strictLevel = true;
+    CHECK_FALSE(Pick(over, kAim, r));
+    over[0].lineOfSight = false;
+    over[1].lineOfSight = false;
+    r.strictLevel = false;
+    CHECK_FALSE(Pick(over, kAim, r));           // other rules stay hard
+}
+
+TEST_CASE("a body in the cone over the estimated cap beats one outside the cone under it") {
+    Rules r;
+    r.levelLimit = 10;
+    std::vector<Candidate> c{ Body(0, 500, 12), Body(-400, -50, 3) };   // ahead (level 12) and behind (level 3)
+    CHECK(*Pick(c, kAim, r) == 0);
+    r.strictLevel = true;
+    CHECK(*Pick(c, kAim, r) == 1);
+}

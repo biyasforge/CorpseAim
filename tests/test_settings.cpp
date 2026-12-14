@@ -28,6 +28,7 @@ sMode = Strongest
 sFallback = none
 fMaxRange = 50
 fConeDegrees = 40 ; inline comment
+bStrictLevel = true
 [Preview]
 bEnabled = 0
 [Spells]
@@ -40,6 +41,7 @@ x = 1
     const auto& s = r.settings;
     CHECK_FALSE(s.enabled);
     CHECK_FALSE(s.notifyNoBody);
+    CHECK(s.rules.strictLevel);
     CHECK(s.onlyInCombat);
     CHECK(s.logLevel == 2);                   // clamped
     CHECK(s.rules.mode == Mode::Strongest);

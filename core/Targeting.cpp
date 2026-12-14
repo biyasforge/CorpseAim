@@ -98,7 +98,7 @@ namespace ca {
         if (a_c.resistance <= 0.0f) return Reject::Immune;
         if (a_c.distance > a_r.maxRange) return Reject::TooFar;
         const int limit = a_c.levelLimit > 0 ? a_c.levelLimit : a_r.levelLimit;
-        if (limit > 0 && a_c.level > limit) return Reject::LevelTooHigh;
+        if (!a_r.ignoreLevel && limit > 0 && a_c.level > limit) return Reject::LevelTooHigh;
         if (a_r.requireLineOfSight && !a_c.lineOfSight) return Reject::NoLineOfSight;
         return Reject::None;
     }
@@ -120,11 +120,20 @@ namespace ca {
     bool IsEligible(const Candidate& a_c, const Rules& a_r) { return WhyIneligible(a_c, a_r) == Reject::None; }
 
     std::optional<std::size_t> Pick(const std::vector<Candidate>& a_cands, const Aim& a_aim, const Rules& a_r) {
-        if (a_r.mode != Mode::Crosshair) return Best(a_cands, a_r, a_r.mode, a_aim, false);
-        if (auto hit = Best(a_cands, a_r, Mode::Crosshair, a_aim, true)) return hit;
+        Rules loose = a_r;
+        loose.ignoreLevel = true;   // the cap is an estimate: over it, the game decides
+        const bool tryLoose = !a_r.strictLevel;
+        auto pass = [&](Mode a_mode, bool a_coneOnly) -> std::optional<std::size_t> {
+            if (auto p = Best(a_cands, a_r, a_mode, a_aim, a_coneOnly)) return p;
+            if (tryLoose) return Best(a_cands, loose, a_mode, a_aim, a_coneOnly);
+            return std::nullopt;
+        };
+        if (a_r.mode != Mode::Crosshair) return pass(a_r.mode, false);
+        // A body you look at beats one you do not, even when only the one you look at is over the estimated cap.
+        if (auto hit = pass(Mode::Crosshair, true)) return hit;
         switch (a_r.fallback) {
-        case Fallback::Nearest: return Best(a_cands, a_r, Mode::Nearest, a_aim, false);
-        case Fallback::Strongest: return Best(a_cands, a_r, Mode::Strongest, a_aim, false);
+        case Fallback::Nearest: return pass(Mode::Nearest, false);
+        case Fallback::Strongest: return pass(Mode::Strongest, false);
         default: return std::nullopt;
         }
     }

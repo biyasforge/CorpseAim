@@ -110,18 +110,15 @@ namespace World {
         rules.levelLimit = Spells::LevelLimit(a_item);
         const auto aim = PlayerAim(a_player);
 
-        // Crosshair already on a body this spell can raise: the player aimed, keep it.
+        // Crosshair already on a dead body: you aimed, so the spell is not touched and the game decides, exactly as
+        // without this mod. Our own checks are estimates and must never pull a spell away from a body you picked.
         if (s.respectManualAim) {
             if (auto ref = RE::CrosshairPickData::GetSingleton()->GetActiveTarget().get()) {
                 if (auto* body = ref->As<RE::Actor>(); body && body != a_player && body->IsDead()) {
-                    auto c = Measure(a_player, body, a_item, effect, s);
-                    c.lineOfSight = true;   // it is under the crosshair
-                    if (ca::IsEligible(c, rules)) {
-                        if (a_report)
-                            *a_report = std::format("crosshair already on {} (level {}): your aim is kept", body->GetDisplayFullName(),
-                                body->GetLevel());
-                        return Choice{ body->GetHandle(), c.center, true };
-                    }
+                    if (a_report)
+                        *a_report = std::format("crosshair already on {} (level {}): not touched, the game decides",
+                            body->GetDisplayFullName(), body->GetLevel());
+                    return Choice{ body->GetHandle(), AimPointOf(body), true };
                 }
             }
         }
@@ -150,8 +147,10 @@ namespace World {
                 if (why[i]) out += std::format(", {} {}", why[i], ca::ToString(static_cast<ca::Reject>(i)));
             if (pick) {
                 auto* b = bodies[*pick];
-                out += std::format(" -> aiming at {} (level {}, {:.0f} units away)", b->GetDisplayFullName(), b->GetLevel(),
-                    cands[*pick].distance);
+                out += std::format(" -> aiming at {} (level {}, {:.0f} units away){}", b->GetDisplayFullName(), b->GetLevel(),
+                    cands[*pick].distance,
+                    ca::WhyIneligible(cands[*pick], rules) == ca::Reject::LevelTooHigh ?
+                        ", over the estimated cap: the game decides" : "");
             } else {
                 out += " -> no body qualifies, the spell flies where you aimed it";
             }
