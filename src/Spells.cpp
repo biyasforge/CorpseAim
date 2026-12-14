@@ -83,14 +83,45 @@ namespace Spells {
         return std::max(1, base + Config::Get().levelBonus);
     }
 
-    int LevelLimitFor(RE::MagicItem* a_item, RE::Actor* a_caster, RE::Actor* a_body) {
+    namespace {
+        float GameSetting(const char* a_name, float a_default) {
+            if (auto* gs = RE::GameSettingCollection::GetSingleton())
+                if (auto* s = gs->GetSetting(a_name); s && s->GetType() == RE::Setting::Type::kFloat) return s->GetFloat();
+            return a_default;
+        }
+
+        RE::ActorValue PowerModifierOf(RE::ActorValue a_school) {
+            const auto i = static_cast<int>(a_school) - static_cast<int>(RE::ActorValue::kAlteration);
+            if (i < 0 || i > 4) return RE::ActorValue::kNone;   // not a magic school
+            return static_cast<RE::ActorValue>(static_cast<int>(RE::ActorValue::kAlterationPowerModifier) + i);
+        }
+    }
+
+    int LevelLimitFor(RE::MagicItem* a_item, RE::Actor* a_caster, RE::Actor* a_body, std::string* a_detail) {
         auto* eff = ReanimateEffect(a_item);
         if (!eff) return 0;
-        float magnitude = eff->GetMagnitude();
-        if (magnitude <= 0.0f) return 0;
+        const float base = eff->GetMagnitude();
+        if (base <= 0.0f) return 0;
+        float magnitude = base;
+        float power = 1.0f, dual = 1.0f;
+        const auto* mgef = eff->baseEffect;
+        const bool powerCounts = mgef && mgef->data.flags.any(RE::EffectSetting::EffectSettingData::Flag::kPowerAffectsMagnitude);
+        if (a_caster && powerCounts) {
+            if (const auto av = PowerModifierOf(mgef->GetMagickSkill()); av != RE::ActorValue::kNone)
+                power = std::max(0.0f, 1.0f + a_caster->AsActorValueOwner()->GetActorValue(av) / 100.0f);
+            if (a_caster->IsDualCasting()) dual = GameSetting("fMagicDualCastingEffectivenessBase", 2.2f);
+            magnitude *= power * dual;
+        }
+        const float beforePerks = magnitude;
         if (a_caster)
             RE::BGSEntryPoint::HandleEntryPoint(RE::BGSEntryPoint::ENTRY_POINT::kModSpellMagnitude, a_caster, a_item, a_body,
                                                 &magnitude);
-        return std::max(1, static_cast<int>(std::lround(magnitude)) + Config::Get().levelBonus);
+        // The game raises a body whose level is at most the magnitude: 9.6 raises level 9, not 10.
+        const int cap = std::max(1, static_cast<int>(std::floor(magnitude + 0.001f)) + Config::Get().levelBonus);
+        if (a_detail)
+            *a_detail = std::format("cap {} = base {:g}{} x power {:.2f} x dual cast {:.2f} = {:.1f}, perks -> {:.1f}{}", cap, base,
+                powerCounts ? "" : " (this effect ignores power and dual casting)", power, dual, beforePerks, magnitude,
+                Config::Get().levelBonus ? std::format(", bonus {:+}", Config::Get().levelBonus) : "");
+        return cap;
     }
 }

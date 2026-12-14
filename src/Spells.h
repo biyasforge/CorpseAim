@@ -10,7 +10,11 @@ namespace Spells {
     RE::Effect* ReanimateEffect(RE::MagicItem* a_item);
     // Highest level the item raises (magnitude + iLevelBonus); 0 = no limit known.
     int LevelLimit(RE::MagicItem* a_item);   // base magnitude + iLevelBonus (no perks)
-    // The real cap for this caster and body: the magnitude after the caster's perks (Mod Spell Magnitude entry
-    // point, the same one that changes the number in the spell's description), plus iLevelBonus. Main thread.
-    int LevelLimitFor(RE::MagicItem* a_item, RE::Actor* a_caster, RE::Actor* a_body);
+    // The cap for this caster and body right now, built from the game's live state, not the record:
+    //  - power: when the effect is flagged "power affects magnitude" (Mysticism's raise spells are), every boost to the
+    //    school's power counts: potions, enchanted gear, buff spells, any mod that raises e.g. ConjurationPowerModifier;
+    //  - dual casting, when you are dual casting (also only for "power affects magnitude" effects);
+    //  - perks, through the Mod Spell Magnitude entry point (the game evaluates each perk's own conditions);
+    //  - plus iLevelBonus. Main thread. a_detail, when given, gets the breakdown for the log.
+    int LevelLimitFor(RE::MagicItem* a_item, RE::Actor* a_caster, RE::Actor* a_body, std::string* a_detail = nullptr);
 }

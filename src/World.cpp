@@ -145,10 +145,9 @@ namespace World {
         if (a_report) {
             std::array<int, static_cast<std::size_t>(ca::Reject::Count)> why{};
             for (const auto& c : cands) ++why[static_cast<std::size_t>(ca::WhyIneligible(c, rules))];
-            int withPerks = rules.levelLimit;
-            for (const auto& c : cands) withPerks = std::max(withPerks, c.levelLimit);
-            std::string out = std::format("{} dead bodies within {:.0f} units (spell raises up to level {}, {} with your perks)",
-                cands.size(), rules.maxRange, rules.levelLimit, withPerks);
+            std::string capDetail;
+            Spells::LevelLimitFor(a_item, a_player, bodies.empty() ? nullptr : bodies.front(), &capDetail);
+            std::string out = std::format("{} dead bodies within {:.0f} units ({})", cands.size(), rules.maxRange, capDetail);
             for (std::size_t i = 1; i < why.size(); ++i)
                 if (why[i]) out += std::format(", {} {}", why[i], ca::ToString(static_cast<ca::Reject>(i)));
             if (pick) {

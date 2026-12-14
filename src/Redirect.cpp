@@ -77,7 +77,7 @@ namespace Redirect {
                 const bool charged = g_remembered.item == rt.spell && Clock::now() - g_remembered.at < kChoiceFresh;
                 if (charged) {
                     Apply(f, g_remembered.target, g_remembered.manual);
-                    logger::info("Cast \"{}\": {}", rt.spell->GetName(), g_remembered.report);
+                    logger::info("Cast \"{}\" (game cast power {:.2f}): {}", rt.spell->GetName(), rt.power, g_remembered.report);
                     if (!g_remembered.notice.empty()) {
                         g_noticeToShow = g_remembered.notice;
                         g_waiting = true;   // wakes the main thread to show it
