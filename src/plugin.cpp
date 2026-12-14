@@ -1,5 +1,5 @@
 /*
- * Corpse Aim - Copyright (C) 2026 BiyasForge
+ * Necromancy Aim Fix (Corpse Aim) - Copyright (C) 2026 BiyasForge
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -38,7 +38,7 @@ namespace {
         Spells::Init();
         Redirect::Install();
         Preview::Install();
-        logger::info("Corpse Aim ready");
+        logger::info("Necromancy Aim Fix ready");
     }
 
     void MessageHandler(SKSE::MessagingInterface::Message* a_msg) {
@@ -50,7 +50,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse) {
     InitLogger();
     SKSE::Init(a_skse);
     const auto ver = a_skse->RuntimeVersion();
-    logger::info("Corpse Aim loaded on Skyrim {}.{}.{}{}", ver.major(), ver.minor(), ver.patch(), REL::Module::IsVR() ? " VR" : "");
+    logger::info("Necromancy Aim Fix (CorpseAim) loaded on Skyrim {}.{}.{}{}", ver.major(), ver.minor(), ver.patch(), REL::Module::IsVR() ? " VR" : "");
     SKSE::GetMessagingInterface()->RegisterListener(MessageHandler);
     return true;
 }

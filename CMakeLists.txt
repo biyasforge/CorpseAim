@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 project(
 	CorpseAim
-	VERSION 0.1.6
+	VERSION 1.0.0
 	LANGUAGES C CXX
 )
 

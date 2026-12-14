@@ -1,10 +1,13 @@
-# Corpse Aim
+# Necromancy Aim Fix (Corpse Aim)
 
 An SKSE plugin for Skyrim Special Edition / Anniversary Edition: raise-dead spells aim themselves at a corpse they
-can raise. The body nearest your crosshair is picked first, then (configurable) the nearest or strongest one. Works
-with vanilla and modded necromancy (any spell, scroll or staff with a Reanimate effect). No ESP, no edited records.
+can raise. While you charge, every body the spell can raise glows; on release the spell goes to the glowing body
+nearest your crosshair. The level cap is read live (perks, school power from potions/gear/buffs, dual casting), and
+when the crosshair is already on a body the spell is left to the game. Works with vanilla and modded necromancy (any
+spell, scroll or staff with a Reanimate effect). No ESP, no edited records.
 
-Status: early scaffold, not released. Design: [docs/design.md](docs/design.md).
+Status: 1.0.0, released on Nexus as "Necromancy Aim Fix - Reanimate Spells Auto-Target Corpses".
+Nexus page text: [nexus/description.bbcode](nexus/description.bbcode). Design: [docs/design.md](docs/design.md).
 
 ## Build
 

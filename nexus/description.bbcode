@@ -1,0 +1,68 @@
+[center][size=6][b]Necromancy Aim Fix[/b][/size]
+[size=4]Reanimate Spells Auto-Target Corpses[/size][/center]
+
+[size=4][b]The problem[/b][/size]
+Raise-dead spells only work if your projectile lands exactly on a body. In a fight, with bodies on the floor, behind
+tables or half under other bodies, you miss, lose the magicka and try again.
+
+[size=4][b]What this mod does[/b][/size]
+[list]
+[*][b]Raisable bodies glow[/b] while you charge a raise-dead spell: only the ones that spell can raise right now.
+[*][b]On release, the spell goes to the glowing body nearest your crosshair[/b]. Look roughly at the body you want and cast.
+[*][b]Your crosshair already on a body?[/b] The spell is not touched: the game decides, exactly as without this mod.
+[*][b]No body it can raise?[/b] A short message tells you why (too strong, can't be reanimated, out of sight).
+[/list]
+
+[size=4][b]It uses your real game, not fixed numbers[/b][/size]
+The level a spell can raise is read live every time you charge it:
+[list]
+[*]your [b]perks[/b] (any perk from any mod that changes spell magnitude),
+[*]your [b]Conjuration power[/b]: potions, enchanted gear, buff spells, anything that raises it (for spells whose strength scales with power, like Mysticism's),
+[*][b]dual casting[/b],
+[*]and each spell's own conditions (bodies that can't be reanimated, like draugr or dragons in vanilla, are skipped).
+[/list]
+If the estimate is ever too low, the mod still aims at the body nearest your crosshair and lets the game decide: it is never worse than vanilla.
+
+[size=4][b]Works with[/b][/size]
+[list]
+[*][b]Any raise-dead spell, scroll or staff[/b] that uses the game's own reanimate effect, from any mod: vanilla, Mysticism, Undeath, Necrom, Necromantic Grimoire, Bonecaller, Lost Grimoire and more. They are found automatically, nothing to patch.
+[*]Casts from [b]Spell Hotbar NG[/b], [b]TactiCast[/b], Payload Interpreter / animation casting: they fire normal projectiles, which are aimed too.
+[*][b]Enhanced Reanimation[/b] (po3): it works on the raised body after the hit, this mod only aims. Both apply.
+[*][b]True Directional Movement, SmoothCam, Precision, Accurate Projectile Collision[/b]: no conflict. Every engine hook calls through to the mods that hooked the same spot before it.
+[*][b]Smart Reanimation SKSE[/b] solves the same problem another way. Use one of the two.
+[/list]
+
+[size=4][b]Not covered[/b][/size]
+[list]
+[*]Raise spells that are not thrown projectiles (touch or self-cast spells, a few staves).
+[*]Mods that raise the dead with their own scripts instead of the game's reanimate effect.
+[/list]
+
+[size=4][b]Settings[/b][/size]
+[font=Courier New]Data\SKSE\Plugins\CorpseAim.ini[/font], all optional:
+[list]
+[*]Targeting mode (nearest to crosshair, nearest to you, strongest), crosshair cone, range, line of sight.
+[*]Glow on/off and its effect shader, the "no body" message on/off.
+[*]Only in combat, keep your manual aim, strict level limit, projectile steering.
+[*]Extra or ignored spells, excluded keywords and plugins.
+[/list]
+Everything it found (raise spells, related mods, each cast's choice and why) is written to [font=Courier New]Documents\My Games\Skyrim Special Edition\SKSE\CorpseAim.log[/font].
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*][url=https://www.nexusmods.com/skyrimspecialedition/mods/30379]SKSE64[/url]
+[*][url=https://www.nexusmods.com/skyrimspecialedition/mods/32444]Address Library for SKSE Plugins[/url]
+[/list]
+Built with CommonLibSSE-NG for Skyrim SE and AE. Tested on AE 1.6.1170. VR is not supported.
+
+[size=4][b]Install / uninstall[/b][/size]
+Install with your mod manager. SKSE plugin only: no ESP, no scripts, nothing written into your save. Safe to add or remove mid-playthrough.
+
+[size=4][b]Support[/b][/size]
+Bug? Please post the [font=Courier New]CorpseAim.log[/font] from your session: it says exactly what the mod saw and decided.
+
+[center]If you enjoy my work, you can buy me a coffee:
+
+[url=https://ko-fi.com/biyasforge][img]https://storage.ko-fi.com/cdn/kofi2.png?v=3[/img][/url][/center]
+
+[size=2]License: GPL-3.0-or-later. Made by BiyasForge.[/size]
