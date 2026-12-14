@@ -39,9 +39,9 @@ namespace Preview {
                 return;
             }
             // The choice is made here, on the main thread, and handed to the projectile when you release.
-            std::string report;
-            auto choice = World::ChooseCorpse(a_player, item, &report);
-            Redirect::RememberChoice(item, choice, std::move(report));
+            std::string report, notice;
+            auto choice = World::ChooseCorpse(a_player, item, &report, &notice);
+            Redirect::RememberChoice(item, choice, std::move(report), std::move(notice));
             if (!s.preview || !g_shader || !choice) return;
             auto body = choice->target.get();
             if (!body) return;

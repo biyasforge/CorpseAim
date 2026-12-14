@@ -14,5 +14,6 @@ namespace Redirect {
     // Main thread, every frame (player update hook): records the main thread and decides any projectile waiting.
     void OnMainThreadFrame(RE::PlayerCharacter* a_player);
     // Main thread, while a raise spell is charged: the body it would go to right now (or none, with the reason).
-    void RememberChoice(RE::MagicItem* a_item, const std::optional<World::Choice>& a_choice, std::string a_report);
+    void RememberChoice(RE::MagicItem* a_item, const std::optional<World::Choice>& a_choice, std::string a_report,
+                        std::string a_notice);
 }

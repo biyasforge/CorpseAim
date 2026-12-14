@@ -95,7 +95,8 @@ namespace World {
         }
     }
 
-    std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item, std::string* a_report) {
+    std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item, std::string* a_report,
+                                       std::string* a_notice) {
         const auto& s = Config::Get();
         if (!s.enabled || !a_player || !a_item) return std::nullopt;
         if (s.onlyInCombat && !a_player->IsInCombat()) {
@@ -151,7 +152,32 @@ namespace World {
             } else {
                 out += " -> no body qualifies, the spell flies where you aimed it";
             }
+            // Each body, nearest first (at most 10): name, level and the rule it failed.
+            std::vector<std::size_t> order(cands.size());
+            for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+            std::sort(order.begin(), order.end(), [&](auto x, auto y) { return cands[x].distance < cands[y].distance; });
+            if (order.size() > 10) order.resize(10);
+            for (auto i : order)
+                out += std::format("\n      {} (level {}, {:.0f} units): {}", bodies[i]->GetDisplayFullName(), bodies[i]->GetLevel(),
+                    cands[i].distance, ca::ToString(ca::WhyIneligible(cands[i], rules)));
             *a_report = std::move(out);
+        }
+        if (a_notice && !pick) {
+            int tooStrong = 0, cannot = 0, unseen = 0;
+            for (const auto& c : cands) {
+                const auto w = ca::WhyIneligible(c, rules);
+                if (w == ca::Reject::LevelTooHigh) ++tooStrong;
+                else if (w == ca::Reject::Conditions || w == ca::Reject::Immune) ++cannot;
+                else if (w == ca::Reject::NoLineOfSight) ++unseen;
+            }
+            std::string n = std::format("{}: no body here it can raise", a_item->GetName());
+            std::vector<std::string> parts;
+            if (tooStrong) parts.push_back(std::format("{} too strong (max level {})", tooStrong, rules.levelLimit));
+            if (cannot) parts.push_back(std::format("{} can't be reanimated", cannot));
+            if (unseen) parts.push_back(std::format("{} out of sight", unseen));
+            for (std::size_t i = 0; i < parts.size(); ++i) n += (i ? ", " : " (") + parts[i];
+            if (!parts.empty()) n += ")";
+            *a_notice = std::move(n);
         }
         if (!pick) return std::nullopt;
         return Choice{ bodies[*pick]->GetHandle(), cands[*pick].center, false };

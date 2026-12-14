@@ -17,7 +17,9 @@ namespace World {
     // off, or when combat-only is set and the player is not fighting.
     // Main thread only (it walks the loaded references). a_report, when given, gets one line saying how many bodies were
     // looked at, why each was left out, and which one was picked.
-    std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item, std::string* a_report = nullptr);
+    // a_notice, when given and no body qualifies, gets a short sentence for the corner message.
+    std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item, std::string* a_report = nullptr,
+                                       std::string* a_notice = nullptr);
 
     // Middle of the body: where the spell is aimed.
     ca::Vec3 AimPointOf(RE::Actor* a_actor);

@@ -104,6 +104,7 @@ namespace ca {
             if (k == "general.benabled") setB(s.enabled);
             else if (k == "general.bonlyincombat") setB(s.onlyInCombat);
             else if (k == "general.brespectmanualaim") setB(s.respectManualAim);
+            else if (k == "general.bnotifynobody") setB(s.notifyNoBody);
             else if (k == "general.iloglevel") setI(s.logLevel, 0, 2);
             else if (k == "targeting.smode") { if (auto m = ParseMode(val)) s.rules.mode = *m; else ok = false; }
             else if (k == "targeting.sfallback") { if (auto f = ParseFallback(val)) s.rules.fallback = *f; else ok = false; }
@@ -147,6 +148,8 @@ namespace ca {
         o += std::format("bOnlyInCombat = {}\n", b(s.onlyInCombat));
         o += "; true: when your crosshair is already on a body the spell can raise, nothing is changed\n";
         o += std::format("bRespectManualAim = {}\n", b(s.respectManualAim));
+        o += "; true: when you cast and no body nearby can be raised, a corner message says why (too strong, cannot be raised...)\n";
+        o += std::format("bNotifyNoBody = {}\n", b(s.notifyNoBody));
         o += "; 0 errors only, 1 normal, 2 log every decision (Documents\\My Games\\...\\SKSE\\CorpseAim.log)\n";
         o += std::format("iLogLevel = {}\n\n", s.logLevel);
         o += "[Targeting]\n";

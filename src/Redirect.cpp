@@ -22,6 +22,7 @@ namespace Redirect {
             RE::ActorHandle target;
             bool manual = false;
             std::string report;
+            std::string notice;   // corner message when no body qualifies
             Clock::time_point at{};
         };
 
@@ -29,6 +30,7 @@ namespace Redirect {
         std::unordered_map<RE::Projectile*, Flight> g_flights;
         Remembered g_remembered;
         std::atomic<bool> g_waiting{ false };
+        std::string g_noticeToShow;   // shown on the main thread
         std::atomic<std::thread::id> g_mainThread{};
 
         void FaceAlong(RE::Projectile* a_proj, const ca::Vec3& a_dir) {
@@ -76,6 +78,10 @@ namespace Redirect {
                 if (charged) {
                     Apply(f, g_remembered.target, g_remembered.manual);
                     logger::info("Cast \"{}\": {}", rt.spell->GetName(), g_remembered.report);
+                    if (!g_remembered.notice.empty()) {
+                        g_noticeToShow = g_remembered.notice;
+                        g_waiting = true;   // wakes the main thread to show it
+                    }
                 } else {
                     g_waiting = true;   // instant cast (hotkey, auto-cast): decided on the next main-thread frame
                 }
@@ -118,6 +124,12 @@ namespace Redirect {
     void OnMainThreadFrame(RE::PlayerCharacter* a_player) {
         g_mainThread = std::this_thread::get_id();
         if (!g_waiting.exchange(false) || !a_player) return;
+        std::string notice;
+        {
+            std::lock_guard l(g_lock);
+            notice.swap(g_noticeToShow);
+        }
+        if (!notice.empty() && Config::Get().notifyNoBody) RE::SendHUDMessage::ShowHUDMessage(notice.c_str());
         // Take the waiting projectiles' spells out, choose without holding the lock (it walks the world), put back.
         std::vector<std::pair<RE::Projectile*, RE::MagicItem*>> waiting;
         {
@@ -126,21 +138,24 @@ namespace Redirect {
                 if (!f.decided) waiting.emplace_back(proj, f.spell);
         }
         for (auto& [proj, spell] : waiting) {
-            std::string report;
-            const auto choice = World::ChooseCorpse(a_player, spell, &report);
+            std::string report, instantNotice;
+            const auto choice = World::ChooseCorpse(a_player, spell, &report, &instantNotice);
             logger::info("Cast \"{}\" (instant): {}", spell->GetName(), report.empty() ? "mod off" : report);
+            if (!instantNotice.empty() && Config::Get().notifyNoBody) RE::SendHUDMessage::ShowHUDMessage(instantNotice.c_str());
             std::lock_guard l(g_lock);
             if (auto it = g_flights.find(proj); it != g_flights.end() && !it->second.decided)
                 Apply(it->second, choice ? choice->target : RE::ActorHandle{}, choice && choice->manual);
         }
     }
 
-    void RememberChoice(RE::MagicItem* a_item, const std::optional<World::Choice>& a_choice, std::string a_report) {
+    void RememberChoice(RE::MagicItem* a_item, const std::optional<World::Choice>& a_choice, std::string a_report,
+                        std::string a_notice) {
         std::lock_guard l(g_lock);
         g_remembered.item = a_item;
         g_remembered.target = a_choice ? a_choice->target : RE::ActorHandle{};
         g_remembered.manual = a_choice && a_choice->manual;
         g_remembered.report = a_report.empty() ? "mod off" : std::move(a_report);
+        g_remembered.notice = std::move(a_notice);
         g_remembered.at = Clock::now();
     }
 }

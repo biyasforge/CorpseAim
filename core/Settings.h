@@ -21,6 +21,7 @@ namespace ca {
         bool enabled = true;
         bool onlyInCombat = false;        // false: help in and out of combat
         bool respectManualAim = true;     // crosshair already on a valid corpse: leave the spell alone
+        bool notifyNoBody = true;         // corner message when you cast and no body nearby can be raised, with why
         int logLevel = 1;                 // 0 errors, 1 info, 2 every decision
 
         // [Targeting]

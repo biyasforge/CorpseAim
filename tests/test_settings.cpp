@@ -21,6 +21,7 @@ TEST_CASE("ini values, sections and warnings") {
 [General]
 bEnabled = false
 bOnlyInCombat = yes
+bNotifyNoBody = false
 iLogLevel = 7
 [Targeting]
 sMode = Strongest
@@ -38,6 +39,7 @@ x = 1
     auto r = ParseIni(ini);
     const auto& s = r.settings;
     CHECK_FALSE(s.enabled);
+    CHECK_FALSE(s.notifyNoBody);
     CHECK(s.onlyInCombat);
     CHECK(s.logLevel == 2);                   // clamped
     CHECK(s.rules.mode == Mode::Strongest);
