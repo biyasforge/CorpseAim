@@ -97,7 +97,7 @@ namespace World {
     }
 
     std::optional<Choice> ChooseCorpse(RE::PlayerCharacter* a_player, RE::MagicItem* a_item, std::string* a_report,
-                                       std::string* a_notice) {
+                                       std::string* a_notice, std::vector<RE::ActorHandle>* a_raisable) {
         const auto& s = Config::Get();
         if (!s.enabled || !a_player || !a_item) return std::nullopt;
         if (s.onlyInCombat && !a_player->IsInCombat()) {
@@ -109,6 +109,23 @@ namespace World {
         ca::Rules rules = s.rules;
         rules.levelLimit = Spells::LevelLimit(a_item);
         const auto aim = PlayerAim(a_player);
+
+        std::vector<ca::Candidate> cands;
+        std::vector<RE::Actor*> bodies;
+        if (auto* tes = RE::TES::GetSingleton()) {
+            tes->ForEachReferenceInRange(a_player, rules.maxRange, [&](RE::TESObjectREFR* a_ref) {
+                auto* body = a_ref ? a_ref->As<RE::Actor>() : nullptr;
+                if (body && body != a_player && body->IsDead() && body->Is3DLoaded() && !body->IsDisabled()) {
+                    cands.push_back(Measure(a_player, body, a_item, effect, s));
+                    bodies.push_back(body);
+                }
+                return RE::BSContainer::ForEachResult::kContinue;
+            });
+        }
+        if (a_raisable) {
+            for (std::size_t i = 0; i < cands.size(); ++i)
+                if (ca::IsEligible(cands[i], rules)) a_raisable->push_back(bodies[i]->GetHandle());
+        }
 
         // Crosshair already on a dead body: you aimed, so the spell is not touched and the game decides, exactly as
         // without this mod. Our own checks are estimates and must never pull a spell away from a body you picked.
@@ -123,19 +140,8 @@ namespace World {
             }
         }
 
-        std::vector<ca::Candidate> cands;
-        std::vector<RE::Actor*> bodies;
-        if (auto* tes = RE::TES::GetSingleton()) {
-            tes->ForEachReferenceInRange(a_player, rules.maxRange, [&](RE::TESObjectREFR* a_ref) {
-                auto* body = a_ref ? a_ref->As<RE::Actor>() : nullptr;
-                if (body && body != a_player && body->IsDead() && body->Is3DLoaded() && !body->IsDisabled()) {
-                    cands.push_back(Measure(a_player, body, a_item, effect, s));
-                    bodies.push_back(body);
-                }
-                return RE::BSContainer::ForEachResult::kContinue;
-            });
-        }
         const auto pick = ca::Pick(cands, aim, rules);
+        if (a_raisable && pick && !ca::IsEligible(cands[*pick], rules)) a_raisable->push_back(bodies[*pick]->GetHandle());
         if (a_report) {
             std::array<int, static_cast<std::size_t>(ca::Reject::Count)> why{};
             for (const auto& c : cands) ++why[static_cast<std::size_t>(ca::WhyIneligible(c, rules))];

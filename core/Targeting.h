@@ -45,10 +45,10 @@ namespace ca {
         Mode mode = Mode::Crosshair;
         Fallback fallback = Fallback::Nearest;
         float maxRange = 2048.0f;
-        float coneDegrees = 25.0f;     // half-angle around the crosshair
+        float coneDegrees = 180.0f;    // half-angle around the crosshair; 180 = every direction (closest to it wins)
         int levelLimit = 0;            // highest level the spell raises; 0 or less = no limit
         bool requireLineOfSight = true;
-        float distanceWeight = 0.35f;  // Crosshair mode: 0 = angle only, 1 = distance counts as much as angle
+        float distanceWeight = 0.0f;   // Crosshair mode: 0 = angle only, 1 = distance counts as much as angle
         // The level cap is only an estimate (buffs, potions, dual casting and other mods' perks can raise the real one),
         // so it is a preference: bodies under it are chosen first, and when none is, the best body over it is still
         // chosen and the game decides. true makes the cap a hard limit.

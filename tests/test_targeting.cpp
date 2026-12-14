@@ -39,6 +39,7 @@ TEST_CASE("crosshair mode prefers the nearer of two bodies at the same angle") {
 
 TEST_CASE("nothing in the cone falls back") {
     Rules r;
+    r.coneDegrees = 25.0f;
     std::vector<Candidate> c{ Body(500, 0, 3), Body(-200, -200, 9) };   // 90 and 135 degrees off
     r.fallback = Fallback::None;
     CHECK_FALSE(Pick(c, kAim, r));
@@ -149,9 +150,18 @@ TEST_CASE("the level cap is a preference unless strict") {
 
 TEST_CASE("a body in the cone over the estimated cap beats one outside the cone under it") {
     Rules r;
+    r.coneDegrees = 25.0f;
     r.levelLimit = 10;
     std::vector<Candidate> c{ Body(0, 500, 12), Body(-400, -50, 3) };   // ahead (level 12) and behind (level 3)
     CHECK(*Pick(c, kAim, r) == 0);
     r.strictLevel = true;
     CHECK(*Pick(c, kAim, r) == 1);
+}
+
+TEST_CASE("by default the body closest to the crosshair wins, whatever the distance or direction") {
+    Rules r;   // defaults: cone 180, no distance weight
+    std::vector<Candidate> c{ Body(400, 400), Body(30, 1800), Body(-300, -300) };   // 45 deg near, ~1 deg far, behind
+    CHECK(*Pick(c, kAim, r) == 1);
+    std::vector<Candidate> back{ Body(-300, -300), Body(300, -200) };   // 135 and 124 deg: the less-behind one
+    CHECK(*Pick(back, kAim, r) == 1);
 }

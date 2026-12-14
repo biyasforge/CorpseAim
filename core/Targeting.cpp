@@ -43,7 +43,12 @@ namespace ca {
                     const float cone = std::max(a_r.coneDegrees, 1.0f);
                     const float range = std::max(a_r.maxRange, 1.0f);
                     const float score = angle / cone + a_r.distanceWeight * (c.distance / range);
-                    if (!best || score < bestScore) { best = i; bestScore = score; }
+                    // Same score (same angle with no distance weight): the nearer body.
+                    const bool tie = best && std::fabs(score - bestScore) < 1e-4f;
+                    if (!best || (!tie && score < bestScore) || (tie && c.distance < a_c[*best].distance)) {
+                        best = i;
+                        bestScore = score;
+                    }
                 } else if (a_mode == Mode::Nearest) {
                     if (!best || c.distance < a_c[*best].distance) best = i;
                 } else {

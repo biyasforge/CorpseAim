@@ -9,8 +9,8 @@ namespace Preview {
     namespace {
         RE::TESEffectShader* g_shader = nullptr;
         float g_sinceCheck = 0.0f;
-        float g_sinceGlow = 0.0f;
-        RE::ActorHandle g_lastTarget;
+        // Bodies glowing now, by handle, with when their glow was last renewed (renewed before it fades: no stacking).
+        std::unordered_map<std::uint32_t, std::chrono::steady_clock::time_point> g_glowing;
 
         bool Charging(RE::MagicCaster* a_caster) {
             using S = RE::MagicCaster::State;
@@ -30,28 +30,37 @@ namespace Preview {
         void Tick(RE::PlayerCharacter* a_player, float a_delta) {
             const auto& s = Config::Get();
             g_sinceCheck += a_delta;
-            g_sinceGlow += a_delta;
             if (g_sinceCheck < s.previewInterval) return;
             g_sinceCheck = 0.0f;
             auto* item = ChargedRaiseSpell(a_player);
             if (!item) {
-                g_lastTarget = {};
+                g_glowing.clear();   // glows fade out on their own
                 return;
             }
             // The choice is made here, on the main thread, and handed to the projectile when you release.
             std::string report, notice;
-            auto choice = World::ChooseCorpse(a_player, item, &report, &notice);
+            std::vector<RE::ActorHandle> raisable;
+            auto choice = World::ChooseCorpse(a_player, item, &report, &notice, &raisable);
             Redirect::RememberChoice(item, choice, std::move(report), std::move(notice));
-            if (!s.preview || !g_shader || !choice) return;
-            auto body = choice->target.get();
-            if (!body) return;
-            // One glow per body, renewed before it fades: no stacking.
+            if (!s.preview || !g_shader) return;
+            // Every body the spell can raise glows, renewed before the glow fades.
             const float glow = std::max(0.4f, s.previewInterval * 3.0f);
-            if (choice->target != g_lastTarget || g_sinceGlow > glow * 0.75f) {
+            const auto now = std::chrono::steady_clock::now();
+            const auto renewAfter = std::chrono::duration<float>(glow * 0.75f);
+            std::unordered_map<std::uint32_t, std::chrono::steady_clock::time_point> next;
+            for (const auto& h : raisable) {
+                auto body = h.get();
+                if (!body) continue;
+                const auto key = h.native_handle();
+                auto it = g_glowing.find(key);
+                if (it != g_glowing.end() && now - it->second < renewAfter) {
+                    next.emplace(key, it->second);
+                    continue;
+                }
                 body->ApplyEffectShader(g_shader, glow);
-                g_lastTarget = choice->target;
-                g_sinceGlow = 0.0f;
+                next.emplace(key, now);
             }
+            g_glowing = std::move(next);
         }
 
         struct PlayerUpdate {

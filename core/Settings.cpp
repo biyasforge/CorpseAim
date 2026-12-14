@@ -109,7 +109,7 @@ namespace ca {
             else if (k == "targeting.smode") { if (auto m = ParseMode(val)) s.rules.mode = *m; else ok = false; }
             else if (k == "targeting.sfallback") { if (auto f = ParseFallback(val)) s.rules.fallback = *f; else ok = false; }
             else if (k == "targeting.fmaxrange") setF(s.rules.maxRange, 100.0f, 10000.0f);
-            else if (k == "targeting.fconedegrees") setF(s.rules.coneDegrees, 1.0f, 90.0f);
+            else if (k == "targeting.fconedegrees") setF(s.rules.coneDegrees, 1.0f, 180.0f);
             else if (k == "targeting.brequirelineofsight") setB(s.rules.requireLineOfSight);
             else if (k == "targeting.bstrictlevel") setB(s.rules.strictLevel);
             else if (k == "targeting.fdistanceweight") setF(s.rules.distanceWeight, 0.0f, 5.0f);
@@ -160,7 +160,8 @@ namespace ca {
         o += std::format("sFallback = {}\n", ToString(s.rules.fallback));
         o += "; Search distance in game units (2048 is about 30 metres). The spell's own reach still applies.\n";
         o += std::format("fMaxRange = {:.1f}\n", s.rules.maxRange);
-        o += "; Half-angle of the crosshair cone, in degrees\n";
+        o += "; Half-angle of the crosshair cone, in degrees. 180 = any direction: the body closest to your crosshair wins.\n";
+        o += "; Lower it (e.g. 25) to only redirect toward bodies near where you look; outside it the fallback applies.\n";
         o += std::format("fConeDegrees = {:.1f}\n", s.rules.coneDegrees);
         o += std::format("bRequireLineOfSight = {}\n", b(s.rules.requireLineOfSight));
         o += "; The level a spell can raise is estimated from its strength and your perks, but buffs, potions, dual casting\n";
